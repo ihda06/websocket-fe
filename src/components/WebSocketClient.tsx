@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 
 type Message = {
   from: "you" | "other";
@@ -9,13 +9,45 @@ type Message = {
 const WebSocketClient: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState<string>("");
+  const socketRef = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    socketRef.current = new WebSocket("ws://localhost:8080");
+
+    socketRef.current.onopen = () => {
+      console.log("Terhubung ke server WebSocket");
+    };
+
+    socketRef.current.onmessage = (event: MessageEvent) => {
+      setMessages((prevMessages) => [
+        ...prevMessages,
+        {
+          from: "other",
+          text: event.data,
+        },
+      ]);
+    };
+
+    socketRef.current.onclose = () => {
+      console.log("Koneksi WebSocket ditutup");
+    };
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.close();
+      }
+    };
+  }, []);
 
   const sendMessage = () => {
-    setMessages((prevMessages) => [
-      ...prevMessages,
-      { from: "you", text: inputMessage },
-    ]);
-    setInputMessage("");
+    if (socketRef.current && inputMessage.trim() !== "") {
+      socketRef.current.send(inputMessage);
+      setMessages((prevMessages) => [
+        ...prevMessages,
+        { from: "you", text: inputMessage },
+      ]);
+      setInputMessage("");
+    }
   };
 
   return (
